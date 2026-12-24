@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>scene</title>
+    <link rel="icon" href="data:,">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+        }
+
+        #dragTip {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 28px;
+            background: rgba(255, 255, 255, 0.75);
+            color: #7a6a99;
+            font-size: 14px;
+            font-family: system-ui, -apple-system, sans-serif;
+            border-radius: 10px;
+            pointer-events: none;
+            opacity: 1;
+            transition: opacity 2s ease;
+            z-index: 100;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 12px rgba(122, 106, 153, 0.15);
+        }
+
+        /* 右侧面板总容器 */
+        #rightPanel {
+            position: fixed;
+            right: 20px;
+            top: 20px;
+            width: 220px;
+            z-index: 100;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* 圆形折叠按钮 */
+        #toggleBtn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 12px rgba(122, 106, 153, 0.15);
+            color: #7a6a99;
+            font-size: 16px;
+            font-family: system-ui, -apple-system, sans-serif;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 101;
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+        #toggleBtn:hover {
+            background: rgba(255, 255, 255, 0.9);
+            transform: scale(1.05);
+        }
+
+        /* 面板内容容器 */
+        .panel-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: max-height 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+            max-height: 500px;
+            opacity: 1;
+            overflow: hidden;
+        }
+
+        /* 折叠状态 */
+        #rightPanel.collapsed .panel-content {
+            max-height: 0;
+            opacity: 0;
+            transform: translateY(-10px);
+            pointer-events: none;
+        }
+
+        #playlist {
+            width: 100%;
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.75);
+            color: #7a6a99;
+            font-size: 13px;
+            font-family: system-ui, -apple-system, sans-serif;
+            border-radius: 10px;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 12px rgba(122, 106, 153, 0.15);
+            user-select: none;
+        }
+        #playlist h4 {
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #6b5b8a;
+        }
+        .playlist-item {
+            padding: 6px 8px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: default;
+        }
+
+        /* 昼夜时间滑块样式 */
+        #timeControl {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.75);
+            border-radius: 10px;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 12px rgba(122, 106, 153, 0.15);
+        }
+        .time-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 12px;
+            color: #7a6a99;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        .time-slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .time-icon-day,
+        .time-icon-night {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 滑块样式 */
+        #timeSlider {
+            flex: 1;
+            cursor: pointer;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: #ffffff;
+            border-radius: 3px;
+            outline: none;
+        }
+        #timeSlider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #ffffff;
+            border-radius: 50%;
+            border: 1px solid #ddd;
+            cursor: pointer;
+        }
+        #timeSlider::-moz-range-track {
+            background: #ffffff;
+            height: 6px;
+            border-radius: 3px;
+        }
+        #timeSlider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: #ffffff;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+        }
+
+        /* 描边开关容器 主题适配 */
+        #outlineToggleWrap {
+            width: 100%;
+            padding: 10px 16px;
+            background: rgba(255, 255, 255, 0.75);
+            border-radius: 10px;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 12px rgba(122, 106, 153, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #7a6a99;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        /* 自定义开关整体 */
+        .theme-switch {
+            position: relative;
+            width: 42px;
+            height: 22px;
+            cursor: pointer;
+        }
+        .theme-switch input {
+            display: none;
+        }
+        .switch-track {
+            width: 100%;
+            height: 100%;
+            border-radius: 99px;
+            background: #ddd;
+            transition: background 0.25s ease;
+        }
+        .switch-knob {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            transition: left 0.25s ease, background 0.25s ease;
+        }
+        /* 开启状态 */
+        .theme-switch input:checked + .switch-track {
+            background: #7a6a99;
+        }
+        .theme-switch input:checked ~ .switch-knob {
+            left: 22px;
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "./three/build/three.module.js",
+                "three/addons/": "./three/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <!-- 右侧总面板：播放列表 + 时间滑块 + 自定义主题开关 -->
+    <div id="rightPanel">
+        <button id="toggleBtn" title="收起面板">−</button>
+        <div class="panel-content">
+            <!-- 自定义主题风格开关 -->
+            <div id="outlineToggleWrap">
+                <span>显示模型描边</span>
+                <label class="theme-switch">
+                    <input type="checkbox" id="outlineToggle" checked>
+                    <div class="switch-track"></div>
+                    <div class="switch-knob"></div>
+                </label>
+            </div>
+
+            <div id="timeControl">
+                <!-- 新增实时时间行 -->
+                <div class="time-top-row">
+                    <span>当前时间</span>
+                    <span id="realTimeText">00:00:00</span>
+                </div>
+                <div class="time-slider-wrap">
+                    <div class="time-icon-day">
+                        <img src="./day-icon.png" width="18" height="18" alt="白天">
+                    </div>
+                    <input type="range" id="timeSlider" min="0" max="100" value="15">
+                    <div class="time-icon-night">
+                        <img src="./night-icon.png" width="18" height="18" alt="夜晚">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="dragTip">将MP3拖拽到页面添加音乐，空格播放</div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+        import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+
+        // ===================== 全局场景基础变量 =====================
+        let scene, camera, renderer, controls;
+        const keys = {};                  // 键盘状态哈希表，存储按键按下/释放状态
+        const moveSpeed = 5;              // WASD相机移动速率
+        const textureLoader = new THREE.TextureLoader();
+
+        // 昼夜光照系统变量
+        let ambientLight, dirLight;
+        const timeSlider = document.getElementById('timeSlider');
+        let timeValue = Number(timeSlider.value); // 0~100昼夜档位值
+        let realTimeTimer = null;
+
+        // ===================== 背面外扩式描边系统（核心轮廓算法） =====================
+        const OUTLINE_THICKNESS = 0.008;  // 描边外拓厚度
+        const OUTLINE_COLOR = new THREE.Color(0xffffff);
+        let outlineMaterial = null;       // 描边自定义着色器材质
+        let outlineEnable = true;         // 描边总开关
+
+        // 萤火虫粒子系统
+        let fireflies = [];               // 单只萤火虫运动数据数组
+        let fireflyGroup;                 // 萤火虫总容器组
+        const FIREFLY_COUNT = 120;        // 粒子总数
+        const FIREFLY_RANGE = 6;          // 活动范围半径
+
+        // 模型加载缓存队列：解决重复加载、卡顿、阻塞主线程问题
+        const objCache = new Map();       // OBJ模型缓存
+        const mtlCache = new Map();       // MTL材质缓存
+        const loadBatchQueue = [];        // 异步批量加载任务队列
+        let queueRunning = false;
+        const BATCH_SIZE = 2;             // 每轮并发加载模型数量，限流防卡顿
+
+        // 唱片封面贴图管理
+        const roundMeshes = [];
+        let pendingCoverTexture = null;   // 模型未就绪时暂存封面贴图
+        let currentCoverBlobUrl = null;
+        let roundDefaultMap = null;       // 唱片原始默认贴图
+        let songDefaultMap = null;        // 唱盘底座原始贴图
+
+        // 音频播放器与播放列表
+        let audio = new Audio();
+        let audioObjectUrl = '';
+        const playlist = [];              // 拖拽MP3文件队列
+        let currentPlayIndex = -1;        // 当前播放索引
+        let playlistEl = null;
+
+        // 场景模型全局引用
+        let roundModel, songModel, huahuaModel, planeMesh;
+        let anniu01Model, anniu02Model;
+        const rotateSpeed = 0.8;          // 唱片自转角速度
+        const PROGRESS_MAX_X = 0.36;      // 进度条最大横向偏移
+
+        // 按钮按压缓动参数（线性插值平滑算法）
+        const anniuPressDistance = 0.02;
+        const anniuMoveSpeed = 8;
+        let anniu01OriginalY = 0;
+        let anniu01TargetY = 0;
+        let anniu02OriginalY = 0;
+        let anniu02TargetY = 0;
+
+        // 立牌升降缓动参数
+        let lupaiModel = null;
+        const lupaiMoveDistance = 0.06;
+        const lupaiMoveSpeed = 3;
+        let lupaiOriginalY = 0;
+        let lupaiTargetY = 0;
+        let isLupaiUp = false;
+
+        // 射线拾取：右键点击交互判断模型
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        // Web Audio 音频频谱分析系统
+        let audioContext, analyser, dataArray;
+        let spectrumCanvas, spectrumCtx, spectrumTexture;
+
+        // 模型入场淡入动画管理
+        const FADE_SPEED = 1.5;
+        const fadeModels = [];
+        let allLoaded = false;
+
+        // 模型加载清单，标记特殊功能模型
+        const modelList = [
+            { obj: './model/flower.obj', mtl: './model/flower.mtl' },
+            { obj: './model/grass.obj', mtl: './model/grass.mtl' },
+            { obj: './model/huahua.obj', mtl: './model/huahua.mtl', isHuahua: true },
+            { obj: './model/jindu.obj', mtl: './model/jindu.mtl' },
+            { obj: './model/laba.obj', mtl: './model/laba.mtl' },
+            { obj: './model/lupai.obj', mtl: './model/lupai.mtl', isLupai: true },
+            { obj: './model/round.obj', mtl: './model/round.mtl', isRound: true },
+            { obj: './model/water.obj', mtl: './model/water.mtl' },
+            { obj: './model/song.obj', mtl: './model/song.mtl', isSong: true },
+            { obj: './model/taijie.obj', mtl: './model/taijie.mtl' },
+            { obj: './model/anniu01.obj', mtl: './model/anniu01.mtl', isAnniu01: true },
+            { obj: './model/anniu02.obj', mtl: './model/anniu02.mtl', isAnniu02: true },
+            { obj: './model/Plane.obj', mtl: './model/Plane.mtl', isPlane: true }
+        ];
+
+        // ===================== 程序总入口初始化 =====================
+        function init() {
+            initSceneCameraRenderer();   // 底层渲染容器创建
+            initControls();              // 轨道控制器+自定义鼠标逻辑
+            initOutlineMaterial();       // 描边Shader材质构造
+            initOutlineToggle();         // 描边开关UI绑定
+            initSpectrum();              // 频谱画布初始化
+            initPlaylistDOM();           // 右侧播放列表DOM生成
+            initPanelToggle();           // 面板折叠展开交互
+            initRealTimeClock();         // 系统实时时钟
+            initFireflies();             // 萤火虫粒子初始化
+            initLighting();              // 基础光照创建
+            initTimeSlider();            // 昼夜滑块事件绑定
+            updateLightByTime();         // 初始化昼夜光照状态
+
+            // 推入批量加载队列，异步加载防页面阻塞
+            modelList.forEach(item => loadBatchQueue.push(item));
+            processLoadQueue();
+
+            initDragDrop();              // MP3拖拽载入逻辑
+            initEventListeners();        // 全局键盘、窗口、音频事件
+
+            // 2秒自动隐藏拖拽引导提示
+            setTimeout(() => {
+                const tip = document.getElementById('dragTip');
+                if (tip) {
+                    tip.style.opacity = '0';
+                    setTimeout(() => tip.remove(), 1000);
+                }
+            }, 2000);
+
+            animate(); // 启动requestAnimationFrame渲染循环
+        }
+
+        // ===================== 1. 底层渲染基础模块 =====================
+        /**
+         * 创建场景、透视相机、WebGL渲染器
+         */
+        function initSceneCameraRenderer() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xE8DFF5); // 初始白天背景色
+
+            // 透视相机：FOV 75°，宽高比，近裁0.1，远裁1000
+            camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+            camera.position.set(0.07, 0.525, 0.65);
+
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,                    // MSAA抗锯齿，边缘平滑
+                powerPreference: "high-performance" // 优先GPU高性能模式
+            });
+            renderer.setSize(innerWidth, innerHeight);
+            renderer.shadowMap.enabled = false;     // 关闭阴影节省性能
+            renderer.outputColorSpace = THREE.SRGBColorSpace; // 匹配网页色彩空间
+            renderer.info.autoReset = false;
+            document.body.appendChild(renderer.domElement);
+        }
+
+        /**
+         * OrbitControls 自定义鼠标控制算法
+         * 左键普通=旋转，Shift+左键=平移；开启阻尼平滑拖拽
+         */
+        function initControls() {
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.target.set(0.07, 0.25, 0);
+            controls.mouseButtons.RIGHT = null;
+            controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+
+            // 按下动态切换左键行为
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                if (e.button === 0) {
+                    controls.mouseButtons.LEFT = e.shiftKey ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+                }
+            });
+            // 松开恢复默认旋转
+            renderer.domElement.addEventListener('mouseup', (e) => {
+                if (e.button === 0) controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+            });
+            renderer.domElement.addEventListener('mouseleave', () => {
+                controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+            });
+        }
+
+        // ===================== 2. 模型描边核心算法（背面外扩轮廓法） =====================
+        /**
+         * 原理：创建模型背面副本，顶点沿法线向外偏移放大，后置渲染形成描边
+         * 优点：比后处理描边性能更高、适配卡通渲染、可单模型开关
+         * 解决Z-Fighting：额外微量偏移+多边形偏移避免深浅重叠闪烁
+         */
+        function initOutlineMaterial() {
+            outlineMaterial = new THREE.ShaderMaterial({
+                uniforms: {
+                    outlineColor: { value: OUTLINE_COLOR },
+                    outlineThickness: { value: OUTLINE_THICKNESS },
+                    opacity: { value: 0 }
+                },
+                vertexShader: `
+                    uniform float outlineThickness;
+                    void main() {
+                        // 基础：顶点沿法线向外偏移生成放大轮廓
+                        vec3 offsetPos = position + normal * outlineThickness;
+                        // 微量深度偏移，消除原模型与描边Z冲突闪烁
+                        offsetPos += normal * 0.0012;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(offsetPos, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 outlineColor;
+                    uniform float opacity;
+                    void main() {
+                        gl_FragColor = vec4(outlineColor, opacity);
+                    }
+                `,
+                side: THREE.BackSide,
+                transparent: true,
+                depthWrite: true,
+                polygonOffset: true,
+                polygonOffsetFactor: 1.0,
+                polygonOffsetUnits: 2.0
+            });
+        }
+
+        /**
+         * 描边开关绑定，控制全局透明度插值显隐
+         */
+        function initOutlineToggle() {
+            const checkbox = document.getElementById('outlineToggle');
+            checkbox.checked = outlineEnable;
+            checkbox.addEventListener('change', () => {
+                outlineEnable = checkbox.checked;
+            });
+        }
+
+        /**
+         * 单个Mesh挂载描边子物体，防重复创建
+         */
+        function addOutlineToMesh(mesh) {
+            if (mesh.userData.hasOutline) return;
+            if (!mesh.geometry) return;
+
+            const outlineMesh = new THREE.Mesh(mesh.geometry, outlineMaterial);
+            outlineMesh.userData.isOutline = true;
+            outlineMesh.raycast = () => {}; // 描边不参与射线拾取
+
+            mesh.add(outlineMesh);
+            mesh.userData.hasOutline = true;
+        }
+
+        /**
+         * 递归遍历模型组批量添加描边，排除两个按钮模型
+         */
+        function addOutlineToGroup(group) {
+            if (group === anniu01Model || group === anniu02Model) return;
+            group.traverse(child => {
+                if (child.isMesh && !child.userData.isOutline) {
+                    addOutlineToMesh(child);
+                }
+            });
+        }
+
+        // ===================== 3. 实时系统时钟 =====================
+        function initRealTimeClock() {
+            const timeEl = document.getElementById('realTimeText');
+            function updateTime() {
+                const now = new Date();
+                const h = String(now.getHours()).padStart(2, '0');
+                const m = String(now.getMinutes()).padStart(2, '0');
+                const s = String(now.getSeconds()).padStart(2, '0');
+                timeEl.textContent = `${h}:${m}:${s}`;
+            }
+            updateTime();
+            realTimeTimer = setInterval(updateTime, 1000);
+        }
+
+        // ===================== 4. 右侧面板折叠交互 =====================
+        function initPanelToggle() {
+            const toggleBtn = document.getElementById('toggleBtn');
+            const rightPanel = document.getElementById('rightPanel');
+            toggleBtn.addEventListener('click', () => {
+                rightPanel.classList.toggle('collapsed');
+                toggleBtn.textContent = rightPanel.classList.contains('collapsed') ? '+' : '−';
+                toggleBtn.title = rightPanel.classList.contains('collapsed') ? '展开面板' : '收起面板';
+            });
+        }
+
+        // ===================== 5. 萤火虫粒子运动系统（正弦脉动+随机漂移） =====================
+        function initFireflies() {
+            fireflyGroup = new THREE.Group();
+            const geo = new THREE.SphereGeometry(0.015, 6, 6);
+
+            for (let i = 0; i < FIREFLY_COUNT; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: 0xffffaa,
+                    transparent: true,
+                    opacity: 0
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+
+                mesh.position.set(
+                    (Math.random() - 0.5) * FIREFLY_RANGE,
+                    Math.random() * 2.2 + 0.3,
+                    (Math.random() - 0.5) * FIREFLY_RANGE
+                );
+
+                fireflies.push({
+                    mesh,
+                    baseY: mesh.position.y,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.6 + Math.random() * 1.2,
+                    driftX: (Math.random() - 0.5) * 0.8,
+                    driftZ: (Math.random() - 0.5) * 0.8
+                });
+                fireflyGroup.add(mesh);
+            }
+            scene.add(fireflyGroup);
+        }
+
+        /**
+         * 逐帧更新萤火虫：纵向正弦上下浮动、水平缓慢漂移、昼夜亮度插值、边界反弹
+         */
+        function updateFireflies(delta, timeSec) {
+            let globalOpacity;
+            // 三段式插值控制萤火虫整体可见度：白天隐藏→黄昏渐显→夜晚最亮
+            if (timeValue <= 30) {
+                globalOpacity = 0.02;
+            } else if (timeValue <= 70) {
+                const t = (timeValue - 30) / 40;
+                globalOpacity = THREE.MathUtils.lerp(0.02, 0.75, t);
+            } else {
+                const t = (timeValue - 70) / 30;
+                globalOpacity = THREE.MathUtils.lerp(0.75, 1.0, t);
+            }
+
+            fireflies.forEach(ff => {
+                const pulse = Math.sin(timeSec * ff.speed + ff.phase);
+                const flicker = (pulse + 1) / 2;
+
+                ff.mesh.position.x += ff.driftX * delta * 0.2;
+                ff.mesh.position.z += ff.driftZ * delta * 0.2;
+                ff.mesh.position.y = ff.baseY + Math.sin(timeSec * ff.speed * 0.7 + ff.phase) * 0.35;
+
+                // 超出活动范围反向漂移
+                const dist = Math.sqrt(ff.mesh.position.x ** 2 + ff.mesh.position.z ** 2);
+                if (dist > FIREFLY_RANGE / 2) {
+                    ff.driftX *= -1;
+                    ff.driftZ *= -1;
+                }
+
+                ff.mesh.material.opacity = flicker * globalOpacity;
+            });
+        }
+
+        // ===================== 6. 昼夜光照分段线性插值算法（核心） =====================
+        function initLighting() {
+            ambientLight = new THREE.AmbientLight(0xffffff, 1);
+            scene.add(ambientLight);
+            dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            dirLight.position.set(5, 8, 5);
+            scene.add(dirLight);
+        }
+
+        function initTimeSlider() {
+            timeSlider.addEventListener('input', () => {
+                timeValue = Number(timeSlider.value);
+                updateLightByTime();
+            });
+        }
+
+        /**
+         * 三段区间 Lerp 线性插值
+         * [0~30] 白天固定
+         * [30~70] 白天→黄昏渐变
+         * [70~100] 黄昏→夜晚渐变
+         * 插值维度：背景色、环境光颜色、平行光颜色、环境光强度、平行光强度
+         */
+        function updateLightByTime() {
+            let bgColor, ambColor, dirColor, ambIntensity, dirIntensity;
+
+            if (timeValue <= 30) {
+                bgColor = new THREE.Color(0xE8DFF5);
+                ambColor = new THREE.Color(0xffffff);
+                dirColor = new THREE.Color(0xffffff);
+                ambIntensity = 1.0;
+                dirIntensity = 1.5;
+            } else if (timeValue <= 70) {
+                const t = (timeValue - 30) / 40;
+                bgColor = new THREE.Color().lerpColors(new THREE.Color(0xE8DFF5), new THREE.Color(0xffc896), t);
+                ambColor = new THREE.Color().lerpColors(new THREE.Color(0xffffff), new THREE.Color(0xffddaa), t);
+                dirColor = new THREE.Color().lerpColors(new THREE.Color(0xffffff), new THREE.Color(0xffb870), t);
+                ambIntensity = THREE.MathUtils.lerp(1.0, 0.4, t);
+                dirIntensity = THREE.MathUtils.lerp(1.5, 0.7, t);
+            } else {
+                const t = (timeValue - 70) / 30;
+                bgColor = new THREE.Color().lerpColors(new THREE.Color(0xffc896), new THREE.Color(0x222840), t);
+                ambColor = new THREE.Color().lerpColors(new THREE.Color(0xffddaa), new THREE.Color(0x444870), t);
+                dirColor = new THREE.Color().lerpColors(new THREE.Color(0xffb870), new THREE.Color(0x333a60), t);
+                ambIntensity = THREE.MathUtils.lerp(0.4, 0.12, t);
+                dirIntensity = THREE.MathUtils.lerp(0.7, 0.25, t);
+            }
+
+            scene.background = bgColor;
+            ambientLight.color.copy(ambColor);
+            ambientLight.intensity = ambIntensity;
+            dirLight.color.copy(dirColor);
+            dirLight.intensity = dirIntensity;
+        }
+
+        // ===================== 7. 全局事件监听 =====================
+        function initEventListeners() {
+            window.addEventListener('keydown', e => {
+                keys[e.code] = true;
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    triggerPlayButton();
+                }
+            });
+            window.addEventListener('keyup', e => keys[e.code] = false);
+            window.addEventListener('resize', onResize);
+            window.addEventListener('contextmenu', onRightClick);
+            audio.addEventListener('ended', onAudioEnded);
+        }
+
+        /**
+         * 窗口大小自适应，修正相机投影矩阵+渲染画布尺寸
+         */
+        function onResize() {
+            camera.aspect = innerWidth / innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(innerWidth, innerHeight);
+        }
+
+        // ===================== 8. 分批异步模型加载算法（防主线程阻塞） =====================
+        /**
+         * 模型入场统一透明度淡入配置
+         */
+        function setupModelFade(group) {
+            group.traverse(child => {
+                if (child.isMesh) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        mat.transparent = true;
+                        mat.opacity = 0;
+                    });
+                }
+            });
+            fadeModels.push(group);
+        }
+
+        /**
+         * 队列循环执行，限流批量加载，避免一次性请求过多卡顿
+         */
+        async function processLoadQueue() {
+            if (queueRunning || loadBatchQueue.length === 0) return;
+            queueRunning = true;
+
+            while (loadBatchQueue.length > 0) {
+                const batch = loadBatchQueue.splice(0, BATCH_SIZE);
+                await Promise.all(batch.map(item => loadObjWithMTL(item)));
+                await new Promise(resolve => requestAnimationFrame(resolve));
+            }
+
+            queueRunning = false;
+            allLoaded = true;
+        }
+
+        /**
+         * 先加载MTL材质，再加载OBJ模型，命中缓存直接克隆复用
+         */
+        function loadObjWithMTL(item) {
+            return new Promise(resolve => {
+                const { obj: objPath, mtl: mtlPath } = item;
+
+                if (mtlCache.has(mtlPath)) {
+                    loadObjModelFromCache(objPath, item);
+                    resolve();
+                    return;
+                }
+
+                const mtlLoader = new MTLLoader();
+                const objLoader = new OBJLoader();
+
+                mtlLoader.load(mtlPath, mat => {
+                    mat.preload();
+                    mtlCache.set(mtlPath, mat.materials);
+                    objLoader.setMaterials(mat);
+                    loadObjModel(objLoader, objPath, item);
+                    resolve();
+                }, undefined, err => {
+                    console.warn(`材质加载失败：${mtlPath}`, err);
+                    objLoader.setMaterials(null);
+                    loadObjModel(objLoader, objPath, item);
+                    resolve();
+                });
+            });
+        }
+
+        /**
+         * 命中缓存直接克隆模型，减少网络请求
+         */
+        function loadObjModelFromCache(objPath, item) {
+            if (!objCache.has(objPath)) return;
+            const model = objCache.get(objPath).clone(true);
+            processModelCommon(model, item);
+        }
+
+        /**
+         * 加载新OBJ模型，替换材质为卡通描边适配MeshToonMaterial
+         */
+        function loadObjModel(objLoader, objPath, item) {
+            objLoader.load(objPath, model => {
+                objCache.set(objPath, model.clone(true));
+
+                model.traverse(child => {
+                    if (child.isMesh && !item.isPlane) {
+                        const materials = Array.isArray(child.material) ? child.material : [child.material];
+                        const toonMaterials = materials.map(oldMat => new THREE.MeshToonMaterial({
+                            color: oldMat.color ? oldMat.color.clone() : 0xffffff,
+                            map: oldMat.map || null,
+                            transparent: true,
+                            opacity: 0
+                        }));
+                        child.material = toonMaterials.length === 1 ? toonMaterials[0] : toonMaterials;
+                    }
+                });
+
+                processModelCommon(model, item);
+            }, undefined, err => console.error(`模型加载失败：${objPath}`, err));
+        }
+
+        /**
+         * 模型后置统一处理：贴图缓存、全局变量挂载、淡入配置、添加描边、加入场景
+         */
+        function processModelCommon(model, item) {
+            const { isRound, isSong, isHuahua, isPlane, isLupai, isAnniu01, isAnniu02 } = item;
+
+            model.traverse(child => {
+                if (!child.isMesh) return;
+                child.castShadow = false;
+                child.receiveShadow = false;
+
+                if (isPlane) {
+                    planeMesh = child;
+                    child.material = new THREE.MeshBasicMaterial({
+                        map: spectrumTexture,
+                        transparent: true,
+                        side: THREE.DoubleSide,
+                        depthWrite: false,
+                        opacity: 0
+                    });
+                }
+
+                if (isRound) {
+                    roundMeshes.push(child);
+                    if (!roundDefaultMap) {
+                        const mat = Array.isArray(child.material) ? child.material[0] : child.material;
+                        roundDefaultMap = mat.map;
+                    }
+                }
+
+                if (isSong && !songDefaultMap) {
+                    const mat = Array.isArray(child.material) ? child.material[0] : child.material;
+                    songDefaultMap = mat.map;
+                }
+            });
+
+            assignModelRef(model, item);
+            setupModelFade(model);
+
+            if (!item.isPlane) {
+                addOutlineToGroup(model);
+            }
+
+            scene.add(model);
+
+            if (isRound && pendingCoverTexture) {
+                applyCoverToRound(pendingCoverTexture);
+                pendingCoverTexture = null;
+            }
+        }
+
+        /**
+         * 根据标记绑定全局模型变量，方便后续动画控制
+         */
+        function assignModelRef(model, item) {
+            const { isRound, isSong, isHuahua, isLupai, isAnniu01, isAnniu02 } = item;
+            if (isRound) roundModel = model;
+            if (isSong) songModel = model;
+            if (isHuahua) huahuaModel = model;
+
+            if (isLupai) {
+                lupaiModel = model;
+                lupaiOriginalY = model.position.y;
+                lupaiTargetY = lupaiOriginalY;
+            }
+            if (isAnniu01) {
+                anniu01Model = model;
+                anniu01OriginalY = model.position.y;
+                anniu01TargetY = anniu01OriginalY;
+            }
+            if (isAnniu02) {
+                anniu02Model = model;
+                anniu02OriginalY = model.position.y;
+                anniu02TargetY = anniu02OriginalY;
+            }
+        }
+
+        // ===================== 9. 右键射线拾取交互算法 =====================
+        function onRightClick(e) {
+            e.preventDefault();
+            // 屏幕坐标标准化到 [-1,1] NDC坐标
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            if (anniu01Model && raycaster.intersectObject(anniu01Model, true).length > 0) {
+                triggerPlayButton();
+                return;
+            }
+            if (anniu02Model && raycaster.intersectObject(anniu02Model, true).length > 0) {
+                triggerNextButton();
+                return;
+            }
+            if (lupaiModel && raycaster.intersectObject(lupaiModel, true).length > 0) {
+                isLupaiUp = !isLupaiUp;
+                lupaiTargetY = isLupaiUp ? lupaiOriginalY + lupaiMoveDistance : lupaiOriginalY;
+            }
+        }
+
+        function triggerPlayButton() {
+            pressButtonAnim('anniu01');
+            togglePlayPause();
+        }
+
+        function triggerNextButton() {
+            pressButtonAnim('anniu02');
+            playNextSong();
+        }
+
+        /**
+         * 按钮按下瞬时目标偏移，利用逐帧Lerp实现回弹缓动效果
+         */
+        function pressButtonAnim(type) {
+            if (type === 'anniu01') {
+                anniu01TargetY = anniu01OriginalY - anniuPressDistance;
+                setTimeout(() => anniu01TargetY = anniu01OriginalY, 100);
+            } else {
+                anniu02TargetY = anniu02OriginalY - anniuPressDistance;
+                setTimeout(() => anniu02TargetY = anniu02OriginalY, 100);
+            }
+        }
+
+        /**
+         * 播放暂停切换，自动唤醒挂起的AudioContext
+         */
+        function togglePlayPause() {
+            if (!audioObjectUrl || playlist.length === 0) return;
+            if (audioContext && audioContext.state === 'suspended') audioContext.resume();
+            audio.paused
+                ? audio.play().catch(err => console.warn('音频播放失败:', err))
+                : audio.pause();
+        }
+
+        /**
+         * 歌曲播放结束：移除当前曲目，自动切下一首
+         */
+        function onAudioEnded() {
+            if (playlist.length === 0) return;
+            removeSongByIndex(currentPlayIndex);
+
+            if (playlist.length > 0) {
+                playAudioByIndex(currentPlayIndex % playlist.length);
+            } else {
+                resetSongTexture();
+                resetRoundTexture();
+            }
+        }
+
+        // ===================== 10. 页面拖拽MP3载入逻辑 =====================
+        function initDragDrop() {
+            window.addEventListener('dragover', e => e.preventDefault());
+            window.addEventListener('drop', e => {
+                e.preventDefault();
+                const mp3Files = Array.from(e.dataTransfer.files).filter(file =>
+                    file.type === 'audio/mpeg' || file.name.toLowerCase().endsWith('.mp3')
+                );
+                if (mp3Files.length === 0) return;
+
+                const wasEmpty = playlist.length === 0;
+                mp3Files.forEach(file => addToPlaylist(file));
+                if (wasEmpty) playAudioByIndex(0);
+            });
+        }
+
+        // ===================== 11. WASD 相机漫游算法 =====================
+        function updateMove(delta) {
+            const forward = new THREE.Vector3();
+            const right = new THREE.Vector3();
+            const dir = new THREE.Vector3();
+
+            camera.getWorldDirection(forward);
+            forward.y = 0;
+            forward.normalize();
+            right.crossVectors(camera.up, forward).normalize();
+
+            if (keys.KeyW) dir.add(forward);
+            if (keys.KeyS) dir.sub(forward);
+            if (keys.KeyA) dir.add(right);
+            if (keys.KeyD) dir.sub(right);
+
+            if (dir.length() > 0) {
+                dir.normalize().multiplyScalar(moveSpeed * delta);
+                camera.position.add(dir);
+                controls.target.add(dir);
+            }
+        }
+
+        // ===================== 12. 播放列表管理 =====================
+        function initPlaylistDOM() {
+            playlistEl = document.createElement('div');
+            playlistEl.id = 'playlist';
+            playlistEl.innerHTML = '<h4>播放列表</h4><div id="playlist-content"></div>';
+            document.querySelector('#rightPanel .panel-content').prepend(playlistEl);
+        }
+
+        function addToPlaylist(file) {
+            playlist.push(file);
+            updatePlaylistDOM();
+        }
+
+        function removeSongByIndex(index) {
+            if (index < 0 || index >= playlist.length) return;
+
+            if (index === currentPlayIndex) {
+                if (audioObjectUrl) {
+                    audio.pause();
+                    URL.revokeObjectURL(audioObjectUrl);
+                    audioObjectUrl = '';
+                }
+                if (currentCoverBlobUrl) {
+                    URL.revokeObjectURL(currentCoverBlobUrl);
+                    currentCoverBlobUrl = null;
+                }
+            }
+
+            playlist.splice(index, 1);
+            if (index < currentPlayIndex) currentPlayIndex--;
+            if (playlist.length === 0) currentPlayIndex = -1;
+
+            updatePlaylistDOM();
+        }
+
+        function updatePlaylistDOM() {
+            const content = playlistEl.querySelector('#playlist-content');
+            content.innerHTML = '';
+            playlist.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'playlist-item';
+                item.textContent = `${index + 1}. ${file.name}`;
+                content.appendChild(item);
+            });
+        }
+
+        function playNextSong() {
+            if (playlist.length === 0) return;
+            removeSongByIndex(currentPlayIndex);
+
+            if (playlist.length === 0) {
+                resetSongTexture();
+                resetRoundTexture();
+                return;
+            }
+
+            playAudioByIndex(currentPlayIndex % playlist.length);
+        }
+
+        function resetSongTexture() {
+            if (!songModel || songDefaultMap === undefined) return;
+            songModel.traverse(child => {
+                if (child.isMesh) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        mat.map = songDefaultMap;
+                        mat.needsUpdate = true;
+                    });
+                }
+            });
+        }
+
+        function resetRoundTexture() {
+            if (roundMeshes.length === 0 || roundDefaultMap === undefined) return;
+            roundMeshes.forEach(mesh => {
+                const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+                mats.forEach(mat => {
+                    mat.map = roundDefaultMap;
+                    mat.needsUpdate = true;
+                });
+            });
+        }
+
+        // ===================== 13. Web Audio 频谱可视化算法 =====================
+        function initSpectrum() {
+            spectrumCanvas = document.createElement('canvas');
+            spectrumCanvas.width = 512;
+            spectrumCanvas.height = 256;
+            spectrumCtx = spectrumCanvas.getContext('2d');
+
+            spectrumTexture = new THREE.CanvasTexture(spectrumCanvas);
+            spectrumTexture.colorSpace = THREE.SRGBColorSpace;
+            spectrumTexture.minFilter = THREE.LinearFilter;
+            spectrumTexture.magFilter = THREE.LinearFilter;
+        }
+
+        /**
+         * 首次连接音频分析节点，防止重复创建AudioContext
+         */
+        function connectAudioAnalyser() {
+            if (audioContext) return;
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const source = audioContext.createMediaElementSource(audio);
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 128;
+            analyser.smoothingTimeConstant = 0.75;
+            dataArray = new Uint8Array(analyser.frequencyBinCount);
+            source.connect(analyser);
+            analyser.connect(audioContext.destination);
+        }
+
+        /**
+         * 逐帧获取频域数据，绘制渐变柱状频谱，写入Canvas贴图
+         */
+        function drawSpectrum() {
+            if (!analyser || !spectrumCtx || !planeMesh) return;
+            analyser.getByteFrequencyData(dataArray);
+            spectrumCtx.clearRect(0, 0, spectrumCanvas.width, spectrumCanvas.height);
+
+            spectrumCtx.shadowBlur = 15;
+            spectrumCtx.shadowColor = "rgba(255, 180, 220, 0.8)";
+
+            const barCount = dataArray.length;
+            const barWidth = spectrumCanvas.width / barCount * 0.75;
+            const gap = 12;
+
+            for (let i = 0; i < barCount; i++) {
+                const barHeight = (dataArray[i] / 255) * spectrumCanvas.height;
+                const x = i * (spectrumCanvas.width / barCount) + gap / 2;
+                const grad = spectrumCtx.createLinearGradient(x, 0, x, barHeight);
+                grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+                grad.addColorStop(1, 'rgba(255,200,221,0.6)');
+                spectrumCtx.fillStyle = grad;
+                spectrumCtx.fillRect(x, 0, barWidth - gap, barHeight);
+            }
+
+            spectrumCtx.shadowBlur = 0;
+            spectrumTexture.needsUpdate = true;
+        }
+
+        // ===================== 14. MP3 ID3标签封面解析算法 =====================
+        function playAudioByIndex(index) {
+            if (index < 0 || index >= playlist.length) return;
+            const file = playlist[index];
+            currentPlayIndex = index;
+            updatePlaylistDOM();
+
+            if (audioObjectUrl) {
+                audio.pause();
+                URL.revokeObjectURL(audioObjectUrl);
+                audioObjectUrl = '';
+            }
+            if (huahuaModel) huahuaModel.position.x = 0;
+
+            connectAudioAnalyser();
+            audioObjectUrl = URL.createObjectURL(file);
+            audio.src = audioObjectUrl;
+            audio.play().catch(err => console.warn('自动播放拦截，空格播放', err));
+            audio.onloadedmetadata = () => console.log('音频时长：', audio.duration.toFixed(2), 's');
+
+            // 异步解析MP3内嵌APIC封面
+            parseMp3Cover(file).then(coverBlob => {
+                if (coverBlob && coverBlob.size > 500) {
+                    if (currentCoverBlobUrl) URL.revokeObjectURL(currentCoverBlobUrl);
+                    currentCoverBlobUrl = URL.createObjectURL(coverBlob);
+                    textureLoader.load(currentCoverBlobUrl, texture => {
+                        texture.colorSpace = THREE.SRGBColorSpace;
+                        texture.flipY = false;
+                        texture.anisotropy = renderer.capabilities.getMaxAnisotropy() / 2;
+                        roundMeshes.length > 0
+                            ? applyCoverToRound(texture)
+                            : pendingCoverTexture = texture;
+                    });
+                }
+            }).catch(err => console.error('封面解析失败', err));
+        }
+
+        /**
+         * 封面贴图适配：等比例居中裁剪，避免拉伸变形
+         */
+        function applyCoverToRound(texture) {
+            if (roundMeshes.length === 0) return;
+            const imgW = texture.image.width;
+            const imgH = texture.image.height;
+            const ratio = imgW / imgH;
+            const maxSize = 1 / Math.sqrt(2);
+            let repeatX, repeatY;
+
+            if (ratio >= 1) {
+                repeatX = maxSize;
+                repeatY = maxSize / ratio;
+            } else {
+                repeatY = maxSize;
+                repeatX = maxSize * ratio;
+            }
+
+            texture.repeat.set(repeatX, repeatY);
+            texture.offset.set((1 - repeatX) / 2, (1 - repeatY) / 2);
+            texture.center.set(0.5, 0.5);
+            texture.wrapS = THREE.ClampToEdgeWrapping;
+            texture.wrapT = THREE.ClampToEdgeWrapping;
+            texture.needsUpdate = true;
+
+            roundMeshes.forEach(mesh => {
+                const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+                mats.forEach(mat => {
+                    mat.map = texture;
+                    mat.needsUpdate = true;
+                });
+            });
+        }
+
+        /**
+         * ID3v2 标签解析，提取APIC内嵌图片二进制
+         */
+        function parseMp3Cover(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const buf = new Uint8Array(e.target.result);
+                    let coverData = null;
+                    let mimeType = '';
+
+                    // 判断ID3头部标记
+                    if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
+                        const version = buf[3];
+                        const tagSize = readSynchsafeInt(buf[6], buf[7], buf[8], buf[9]);
+                        let offset = 10;
+                        const tagEnd = 10 + tagSize;
+
+                        while (offset + 10 <= tagEnd && offset + 10 <= buf.length) {
+                            const frameId = String.fromCharCode(buf[offset], buf[offset + 1], buf[offset + 2], buf[offset + 3]);
+                            let frameSize;
+
+                            // ID3v2.4 使用同步安全整数，旧版普通32位整数
+                            if (version === 4) {
+                                frameSize = readSynchsafeInt(buf[offset + 4], buf[offset + 5], buf[offset + 6], buf[offset + 7]);
+                            } else {
+                                frameSize = readInt32(buf[offset + 4], buf[offset + 5], buf[offset + 6], buf[offset + 7]);
+                            }
+
+                            offset += 10;
+                            if (frameSize <= 0 || offset + frameSize > buf.length) break;
+                            const frameContent = buf.subarray(offset, offset + frameSize);
+                            offset += frameSize;
+
+                            if (frameId === 'APIC') {
+                                const apic = parseAPIC(frameContent);
+                                coverData = apic.data;
+                                mimeType = apic.mime;
+                            }
+                        }
+                    }
+
+                    resolve(coverData ? new Blob([coverData], { type: mimeType }) : null);
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function parseAPIC(frameData) {
+            const encoding = frameData[0];
+            let pos = 1;
+            const mimeEnd = findStringEnd(frameData, pos, 0);
+            const mime = new TextDecoder('ascii').decode(frameData.subarray(pos, mimeEnd));
+            pos = mimeEnd + 2;
+            const descEnd = findStringEnd(frameData, pos, encoding);
+            const descStep = (encoding === 1 || encoding === 2) ? 2 : 1;
+            pos = descEnd + descStep;
+            return { mime, data: frameData.subarray(pos) };
+        }
+
+        function findStringEnd(arr, start, encoding) {
+            if (encoding === 1 || encoding === 2) {
+                for (let i = start; i < arr.length - 1; i += 2) {
+                    if (arr[i] === 0 && arr[i + 1] === 0) return i;
+                }
+            } else {
+                for (let i = start; i < arr.length; i++) {
+                    if (arr[i] === 0) return i;
+                }
+            }
+            return arr.length;
+        }
+
+        function readSynchsafeInt(b0, b1, b2, b3) {
+            return (b0 << 21) | (b1 << 14) | (b2 << 7) | b3;
+        }
+
+        function readInt32(b0, b1, b2, b3) {
+            return (b0 << 24) | (b1 << 16) | (b2 << 8) | b3;
+        }
+
+        // ===================== 主渲染循环 =====================
+        let last = 0;
+        let totalTimeSec = 0;
+        function animate(time = 0) {
+            requestAnimationFrame(animate);
+            const delta = (time - last) / 1000;
+            last = time;
+            totalTimeSec += delta;
+
+            updateMove(delta);
+            updateFireflies(delta, totalTimeSec);
+
+            // 模型淡入
+            if (allLoaded) {
+                fadeModels.forEach(group => {
+                    group.traverse(child => {
+                        if (child.isMesh && !child.userData.isOutline) {
+                            const mats = Array.isArray(child.material) ? child.material : [child.material];
+                            mats.forEach(mat => {
+                                if (mat.opacity < 1) {
+                                    mat.opacity = THREE.MathUtils.lerp(mat.opacity, 1, delta * FADE_SPEED);
+                                }
+                            });
+                        }
+                    });
+                });
+
+                // 描边总开关控制透明度
+                const targetOpacity = outlineEnable ? 1 : 0;
+                if (outlineMaterial && outlineMaterial.uniforms.opacity.value !== targetOpacity) {
+                    outlineMaterial.uniforms.opacity.value = THREE.MathUtils.lerp(
+                        outlineMaterial.uniforms.opacity.value,
+                        targetOpacity,
+                        delta * FADE_SPEED
+                    );
+                }
+            }
+
+            // 按钮缓动
+            if (anniu01Model) {
+                anniu01Model.position.y = Math.abs(anniu01Model.position.y - anniu01TargetY) > 0.0001
+                    ? THREE.MathUtils.lerp(anniu01Model.position.y, anniu01TargetY, delta * anniuMoveSpeed)
+                    : anniu01TargetY;
+            }
+            if (anniu02Model) {
+                anniu02Model.position.y = Math.abs(anniu02Model.position.y - anniu02TargetY) > 0.0001
+                    ? THREE.MathUtils.lerp(anniu02Model.position.y, anniu02TargetY, delta * anniuMoveSpeed)
+                    : anniu02TargetY;
+            }
+
+            // 立牌缓动
+            if (lupaiModel) {
+                lupaiModel.position.y = Math.abs(lupaiModel.position.y - lupaiTargetY) > 0.001
+                    ? THREE.MathUtils.lerp(lupaiModel.position.y, lupaiTargetY, delta * lupaiMoveSpeed)
+                    : lupaiTargetY;
+            }
+
+            // 唱片旋转 + 频谱绘制
+            if (!audio.paused) {
+                if (roundModel) roundModel.rotation.y += rotateSpeed * delta;
+                if (songModel) songModel.rotation.y += rotateSpeed * delta;
+                drawSpectrum();
+            }
+
+            // 播放进度条位移
+            if (huahuaModel && audio.duration && isFinite(audio.duration) && audio.duration > 0) {
+                const progress = audio.currentTime / audio.duration;
+                huahuaModel.position.x = progress * PROGRESS_MAX_X;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // 启动程序
+        init();
+    </script>
+</body>
+</html>
